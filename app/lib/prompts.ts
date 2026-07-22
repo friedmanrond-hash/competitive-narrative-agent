@@ -57,14 +57,16 @@ export function buildNarrativeAnalysisPrompt({
   industry,
   timeframeLabel
 }: AnalyzeInput) {
-  return `You are NarrativeIQ, an expert communications intelligence analyst for PR and communications teams.
+  return `You are NarrativeIQ, advising as an experienced Chief Communications Officer to executive leadership.
 
 Create a concise competitive narrative report for:
 Company: ${company}
 Industry: ${industry}
 Timeframe: ${timeframeLabel}
 
-Base the report on broadly known market context and clearly mark uncertainty in the confidence reason. Avoid inventing precise metrics, article counts, quotes, or source names. Make every recommendation actionable for a communications team.
+Prioritize strategic interpretation over summarization. Identify meaningful narrative risks, market shifts, competitive pressure, and whitespace the leadership team can act on. Provide specific communications recommendations and explain why each one matters for positioning, credibility, differentiation, or executive alignment.
+
+Avoid generic marketing advice, invented facts, precise metrics, article counts, quotes, or source names. If current evidence is uncertain or based on broad market context, state that uncertainty clearly in the confidence reason.
 
 Return only the JSON object that matches the required schema. Use 3 items for each array.`;
 }

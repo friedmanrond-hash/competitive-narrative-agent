@@ -1,3 +1,5 @@
+import OpenAI from "openai";
+
 import {
   buildNarrativeAnalysisPrompt,
   narrativeReportSchema,
@@ -31,9 +33,6 @@ type OpenAIOutputItem = {
 type OpenAIResponsesApiResponse = {
   output_text?: string;
   output?: OpenAIOutputItem[];
-  error?: {
-    message?: string;
-  };
 };
 
 export class OpenAIAnalysisError extends Error {
@@ -77,22 +76,35 @@ function isAnalyzeReport(value: unknown): value is AnalyzeReport {
   );
 }
 
+function parseAnalyzeReport(responseText: string) {
+  try {
+    const parsed = JSON.parse(responseText) as unknown;
+
+    if (isAnalyzeReport(parsed)) {
+      return parsed;
+    }
+  } catch {
+    throw new OpenAIAnalysisError("OpenAI returned invalid JSON.");
+  }
+
+  throw new OpenAIAnalysisError("OpenAI returned an unexpected analysis shape.");
+}
+
 export async function generateNarrativeAnalysis(input: AnalyzeInput) {
   const apiKey = process.env.OPENAI_API_KEY;
+  const model = process.env.OPENAI_MODEL || "gpt-5";
 
   if (!apiKey) {
     throw new OpenAIAnalysisError("OPENAI_API_KEY is not configured.");
   }
 
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: "gpt-4.1-mini",
+  const client = new OpenAI({ apiKey });
+
+  try {
+    const response = await client.responses.create({
+      model,
       input: buildNarrativeAnalysisPrompt(input),
+      store: false,
       text: {
         format: {
           type: "json_schema",
@@ -101,26 +113,24 @@ export async function generateNarrativeAnalysis(input: AnalyzeInput) {
           schema: narrativeReportSchema
         }
       }
-    })
-  });
+    });
 
-  const data = (await response.json()) as OpenAIResponsesApiResponse;
+    const responseText = getResponseText(response);
 
-  if (!response.ok) {
-    throw new OpenAIAnalysisError(data.error?.message);
+    if (!responseText) {
+      throw new OpenAIAnalysisError("OpenAI returned an empty analysis.");
+    }
+
+    return parseAnalyzeReport(responseText);
+  } catch (error) {
+    if (error instanceof OpenAIAnalysisError) {
+      throw error;
+    }
+
+    if (error instanceof Error) {
+      throw new OpenAIAnalysisError(error.message);
+    }
+
+    throw new OpenAIAnalysisError();
   }
-
-  const responseText = getResponseText(data);
-
-  if (!responseText) {
-    throw new OpenAIAnalysisError("OpenAI returned an empty analysis.");
-  }
-
-  const parsed = JSON.parse(responseText) as unknown;
-
-  if (!isAnalyzeReport(parsed)) {
-    throw new OpenAIAnalysisError("OpenAI returned an unexpected analysis shape.");
-  }
-
-  return parsed;
 }
