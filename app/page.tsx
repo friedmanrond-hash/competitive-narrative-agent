@@ -28,57 +28,39 @@ const featureSteps = [
 const kpis = [
   ["Articles analyzed", "147"],
   ["Competitors tracked", "8"],
-  ["Narrative confidence", "High"],
-  ["Time period", "Last 90 Days"]
-];
-
-const narrativeSections = [
-  {
-    title: "Executive Summary",
-    body:
-      "monday.com is currently framed as a flexible work management platform for teams that want operational visibility without the weight of legacy enterprise software. Recent coverage emphasizes product expansion, AI-assisted workflows, and durable demand from mid-market and enterprise customers."
-  },
-  {
-    title: "Current Market Narrative",
-    body:
-      "The strongest narrative centers on monday.com as a broad operating system for work. Media discussion tends to connect the company with productivity consolidation, cross-functional planning, and leadership confidence in profitable growth. The story is positive, but occasionally broad enough that specific category ownership can feel diffuse."
-  },
-  {
-    title: "Competitive Narrative Map",
-    body:
-      "Asana is associated with structured project execution and team coordination. Atlassian is positioned around technical teams and software delivery. Smartsheet is often compared through enterprise process management and spreadsheet familiarity. monday.com occupies the more visual, approachable, and configurable territory."
-  },
-  {
-    title: "Narrative Risks",
-    body:
-      "The main risk is category compression: buyers may group monday.com with general productivity tools instead of seeing its broader work orchestration value. A secondary risk is AI sameness, where new capabilities are described in terms similar to every other SaaS platform adding automation."
-  },
-  {
-    title: "White-Space Opportunities",
-    body:
-      "There is room to more clearly own the narrative of measurable operational clarity: fewer status meetings, faster handoffs, and stronger accountability across revenue, product, marketing, and customer-facing teams. monday.com can also sharpen its voice around business teams managing complex work without developer dependency."
-  },
-  {
-    title: "Recommended Communications Actions",
-    body:
-      "Anchor announcements in customer outcomes rather than feature volume. Pair AI messaging with concrete workflow examples, such as campaign planning, launch readiness, and portfolio reporting. Use executive commentary to connect work management to margin discipline and organizational speed."
-  },
-  {
-    title: "Potential Story Angles",
-    body:
-      "How work management became the connective layer for modern companies. Why enterprise teams are replacing fragmented spreadsheets and status meetings. How AI can make operational planning more proactive without removing team control."
-  },
-  {
-    title: "Confidence & Limitations",
-    body:
-      "High confidence: Company positioning. Medium confidence: Competitive messaging. Lower confidence: Social sentiment and emerging narratives should be validated with additional sources."
-  }
+  ["Narrative confidence", ""],
+  ["Time period", ""]
 ];
 
 const competitors = ["Asana", "Atlassian", "Smartsheet"];
-const risks = ["Category blur", "AI message sameness", "Enterprise proof burden"];
 
-type AnalysisState = "empty" | "loading" | "ready";
+type AnalysisState = "empty" | "loading" | "ready" | "error";
+
+type AnalyzeResponse = {
+  executiveSummary: string;
+  marketNarrative: string;
+  competitiveThemes: string[];
+  risks: string[];
+  opportunities: string[];
+  recommendedActions: string[];
+  storyIdeas: string[];
+  confidence: {
+    overall: string;
+    reason: string;
+  };
+};
+
+const timeframeLabels: Record<string, string> = {
+  "last-30-days": "Last 30 Days",
+  "last-90-days": "Last 90 Days",
+  "last-year": "Last Year"
+};
+
+function delay(milliseconds: number) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, milliseconds);
+  });
+}
 
 function EmptyState() {
   return (
@@ -153,11 +135,79 @@ function LoadingState({ activeMessage }: { activeMessage: string }) {
   );
 }
 
-function Report() {
+function ListSection({ items }: { items: string[] }) {
+  return (
+    <ul className="mt-4 space-y-3">
+      {items.map((item) => (
+        <li key={item} className="flex gap-3 text-sm leading-7 text-muted">
+          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent-500" />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Report({
+  report,
+  company,
+  timeframeLabel
+}: {
+  report: AnalyzeResponse;
+  company: string;
+  timeframeLabel: string;
+}) {
+  const populatedKpis = kpis.map(([label, value]) => {
+    if (label === "Narrative confidence") {
+      return [label, report.confidence.overall];
+    }
+
+    if (label === "Time period") {
+      return [label, timeframeLabel];
+    }
+
+    return [label, value];
+  });
+
+  const sections = [
+    {
+      title: "Executive Summary",
+      content: report.executiveSummary
+    },
+    {
+      title: "Current Market Narrative",
+      content: report.marketNarrative
+    },
+    {
+      title: "Competitive Themes",
+      items: report.competitiveThemes
+    },
+    {
+      title: "Narrative Risks",
+      items: report.risks
+    },
+    {
+      title: "White-Space Opportunities",
+      items: report.opportunities
+    },
+    {
+      title: "Recommended Communications Actions",
+      items: report.recommendedActions
+    },
+    {
+      title: "Potential Story Angles",
+      items: report.storyIdeas
+    },
+    {
+      title: "Confidence & Limitations",
+      content: `${report.confidence.overall} confidence: ${report.confidence.reason}. Social sentiment and emerging narratives should be validated with additional sources.`
+    }
+  ];
+
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {kpis.map(([label, value]) => (
+        {populatedKpis.map(([label, value]) => (
           <article
             key={label}
             className="rounded-[24px] border border-line bg-white p-5 shadow-soft"
@@ -176,11 +226,11 @@ function Report() {
             Communications intelligence
           </p>
           <h2 className="mt-3 text-3xl font-semibold tracking-normal text-charcoal sm:text-4xl">
-            monday.com narrative brief
+            {company} narrative brief
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-            A realistic example of how NarrativeIQ will organize market narrative
-            findings for PR and communications teams.
+            Mocked API response rendered from the local analysis endpoint for PR
+            and communications teams.
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2 rounded-[24px] border border-line bg-white p-2 shadow-soft">
@@ -197,20 +247,18 @@ function Report() {
         <article className="rounded-[26px] border border-line bg-charcoal p-7 text-white shadow-card lg:col-span-7">
           <p className="text-sm font-medium text-blue-200">Narrative position</p>
           <h3 className="mt-4 text-2xl font-semibold tracking-normal">
-            Visual work orchestration for teams moving from scattered execution to
-            shared operating rhythm.
+            {report.marketNarrative}
           </h3>
           <p className="mt-5 leading-7 text-slate-300">
-            The clearest communications path is to make monday.com feel less like
-            another project tracker and more like the place where business teams see,
-            shape, and accelerate meaningful work.
+            The UI is now driven by the mocked backend response, proving the
+            User to API to UI flow before any OpenAI integration is introduced.
           </p>
         </article>
 
         <article className="rounded-[26px] border border-line bg-white p-7 shadow-card lg:col-span-5">
           <p className="text-sm font-semibold text-charcoal">Risk watchlist</p>
           <div className="mt-5 space-y-3">
-            {risks.map((risk) => (
+            {report.risks.map((risk) => (
               <div
                 key={risk}
                 className="flex items-center justify-between gap-4 rounded-2xl border border-line px-4 py-3"
@@ -224,13 +272,17 @@ function Report() {
       </div>
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">
-        {narrativeSections.map((section) => (
+        {sections.map((section) => (
           <article
             key={section.title}
             className="rounded-[26px] border border-line bg-white p-6 shadow-soft transition hover:-translate-y-0.5 hover:shadow-card"
           >
             <h3 className="text-lg font-semibold text-charcoal">{section.title}</h3>
-            <p className="mt-4 text-sm leading-7 text-muted">{section.body}</p>
+            {"items" in section ? (
+              <ListSection items={section.items} />
+            ) : (
+              <p className="mt-4 text-sm leading-7 text-muted">{section.content}</p>
+            )}
           </article>
         ))}
       </div>
@@ -241,6 +293,10 @@ function Report() {
 export default function Home() {
   const [analysisState, setAnalysisState] = useState<AnalysisState>("empty");
   const [messageIndex, setMessageIndex] = useState(0);
+  const [report, setReport] = useState<AnalyzeResponse | null>(null);
+  const [company, setCompany] = useState("monday.com");
+  const [timeframeLabel, setTimeframeLabel] = useState("Last 90 Days");
+  const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     if (analysisState !== "loading") {
@@ -253,20 +309,56 @@ export default function Home() {
       );
     }, 1300);
 
-    const finishTimer = window.setTimeout(() => {
-      setAnalysisState("ready");
-    }, progressMessages.length * 1300 + 500);
-
     return () => {
       window.clearInterval(messageTimer);
-      window.clearTimeout(finishTimer);
     };
   }, [analysisState]);
 
-  function handleAnalyze(event: FormEvent<HTMLFormElement>) {
+  async function handleAnalyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const nextCompany = String(formData.get("company") || "").trim();
+    const industry = String(formData.get("industry") || "").trim();
+    const timeframe = String(formData.get("timeframe") || "last-90-days");
+
+    if (!nextCompany) {
+      return;
+    }
+
     setMessageIndex(0);
+    setReport(null);
+    setErrorMessage("");
+    setCompany(nextCompany);
+    setTimeframeLabel(timeframeLabels[timeframe] || "Last 90 Days");
     setAnalysisState("loading");
+
+    try {
+      const [response] = await Promise.all([
+        fetch("/api/analyze", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            company: nextCompany,
+            industry,
+            timeframe
+          })
+        }),
+        delay(progressMessages.length * 1300 + 500)
+      ]);
+
+      if (!response.ok) {
+        throw new Error("Unable to analyze the company right now.");
+      }
+
+      const data = (await response.json()) as AnalyzeResponse;
+      setReport(data);
+      setAnalysisState("ready");
+    } catch {
+      setErrorMessage("The mocked analysis API could not return a response.");
+      setAnalysisState("error");
+    }
   }
 
   return (
@@ -338,6 +430,7 @@ export default function Home() {
             <label className="block">
               <span className="text-sm font-medium text-ink">Company Name</span>
               <input
+                name="company"
                 required
                 type="text"
                 defaultValue="monday.com"
@@ -348,6 +441,7 @@ export default function Home() {
             <label className="block">
               <span className="text-sm font-medium text-ink">Industry</span>
               <input
+                name="industry"
                 type="text"
                 defaultValue="Work management software"
                 className="mt-2 w-full rounded-2xl border border-line bg-white px-4 py-3 text-charcoal outline-none transition placeholder:text-slate-400 focus:border-accent-500 focus:ring-4 focus:ring-accent-100"
@@ -366,6 +460,7 @@ export default function Home() {
             <label className="block">
               <span className="text-sm font-medium text-ink">Timeframe</span>
               <select
+                name="timeframe"
                 defaultValue="last-90-days"
                 className="mt-2 w-full rounded-2xl border border-line bg-white px-4 py-3 text-charcoal outline-none transition focus:border-accent-500 focus:ring-4 focus:ring-accent-100"
               >
@@ -397,7 +492,21 @@ export default function Home() {
           {analysisState === "loading" && (
             <LoadingState activeMessage={progressMessages[messageIndex]} />
           )}
-          {analysisState === "ready" && <Report />}
+          {analysisState === "error" && (
+            <div className="rounded-[28px] border border-line bg-white px-6 py-12 text-center shadow-soft">
+              <h2 className="text-3xl font-semibold tracking-normal text-charcoal">
+                Analysis unavailable
+              </h2>
+              <p className="mt-3 text-base leading-7 text-muted">{errorMessage}</p>
+            </div>
+          )}
+          {analysisState === "ready" && report && (
+            <Report
+              company={company}
+              report={report}
+              timeframeLabel={timeframeLabel}
+            />
+          )}
         </div>
       </section>
     </main>
