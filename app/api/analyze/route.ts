@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { generateNarrativeAnalysis, OpenAIAnalysisError } from "../../services/openai";
+
 type AnalyzeRequest = {
   company?: string;
   industry?: string;
@@ -13,7 +15,14 @@ const timeframeLabels: Record<string, string> = {
 };
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json()) as AnalyzeRequest;
+  let body: AnalyzeRequest;
+
+  try {
+    body = (await request.json()) as AnalyzeRequest;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
   const company = body.company?.trim();
   const industry = body.industry?.trim() || "the company category";
   const timeframe = body.timeframe || "last-90-days";
@@ -26,37 +35,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  return NextResponse.json({
-    executiveSummary: `${company} is currently positioned as a visible player in ${industry}, with communications momentum shaped by product expansion, customer outcomes, and a broader market push toward operational efficiency over tool sprawl.`,
-    marketNarrative: `Across the ${timeframeLabel.toLowerCase()}, the dominant narrative around ${company} centers on helping teams turn fragmented work into clearer execution. The strongest messaging opportunity is to connect platform flexibility with measurable business speed, not just productivity language.`,
-    competitiveThemes: [
-      "Competitors are emphasizing consolidation, automation, and enterprise readiness.",
-      "Category messaging is shifting from project tracking toward operating rhythm and cross-functional visibility.",
-      `${company} has room to sharpen its contrast against broader productivity suites by owning clearer communications around workflow accountability.`
-    ],
-    risks: [
-      "The market may group the company with general collaboration tools if the category story is too broad.",
-      "AI and automation claims can sound interchangeable without concrete workflow examples.",
-      "Enterprise buyers may look for stronger proof points around governance, adoption, and measurable outcomes."
-    ],
-    opportunities: [
-      "Own the narrative of operational clarity for business teams managing complex cross-functional work.",
-      "Use customer evidence to connect platform usage with faster planning cycles and fewer status meetings.",
-      "Frame AI-assisted workflows as practical decision support rather than generic automation."
-    ],
-    recommendedActions: [
-      "Anchor launches and announcements in business outcomes, not feature volume.",
-      "Build competitive messaging around visibility, accountability, and speed of execution.",
-      "Pair executive commentary with customer examples from revenue, marketing, product, and operations teams."
-    ],
-    storyIdeas: [
-      "How modern teams are replacing fragmented status rituals with shared operating systems.",
-      "Why work management is becoming a strategic communications category, not only a productivity category.",
-      "What enterprise teams need from AI before trusting it inside operational planning."
-    ],
-    confidence: {
-      overall: "High",
-      reason: "Mock data"
-    }
-  });
+  try {
+    const report = await generateNarrativeAnalysis({
+      company,
+      industry,
+      timeframeLabel
+    });
+
+    return NextResponse.json(report);
+  } catch (error) {
+    console.error("Failed to generate narrative analysis", error);
+
+    const message =
+      error instanceof OpenAIAnalysisError
+        ? error.message
+        : "Unable to analyze the company right now.";
+
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
 }

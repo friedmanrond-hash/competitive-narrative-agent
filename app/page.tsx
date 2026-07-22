@@ -169,7 +169,10 @@ function Report({
     return [label, value];
   });
 
-  const sections = [
+  const sections: Array<
+    | { title: string; content: string }
+    | { title: string; items: string[] }
+  > = [
     {
       title: "Executive Summary",
       content: report.executiveSummary
